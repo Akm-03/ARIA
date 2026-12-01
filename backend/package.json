@@ -1,0 +1,24 @@
+{
+  "name": "aria-backend",
+  "version": "0.1.0",
+  "description": "ARIA compliance backend — Express API, Fabric Gateway, AML agents",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/app.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start":      "node src/app.js",
+    "dev":        "node --watch src/app.js",
+    "fill-refs":  "node scripts/fill-subject-refs.js",
+    "test":       "node --test src/**/*.test.js"
+  },
+  "dependencies": {
+    "@hyperledger/fabric-gateway": "^1.5.0",
+    "@grpc/grpc-js":               "^1.10.0",
+    "express":                     "^4.19.0",
+    "jsonwebtoken":                "^9.0.2",
+    "pg":                          "^8.11.0",
+    "uuid":                        "^9.0.1"
+  },
+  "devDependencies": {}
+}

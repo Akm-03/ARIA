@@ -1,0 +1,31 @@
+# Environment & secrets (never commit!)
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Database raw storage & large CSV datasets (2.35 GB)
+data/
+*.csv
+
+# Generated runtime artifacts & logs
+backend/eval_report.json
+*.log
+npm-debug.log*
+
+# Hyperledger Fabric crypto / wallets (if placed locally)
+wallet/
+keystore/
+*.pem
+*.key
+*.crt
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

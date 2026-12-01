@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARIA — Frontline Workbench &amp; Ledger Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       TOP NAVIGATION BAR (Reference-style clean light header)
+       ═══════════════════════════════════════════════════════════════════════ -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </span>
+          <span class="brand-name">ARIA</span>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Primary Views">
+          <button class="nav-tab active" data-view="view-workbench">Workbench</button>
+          <button class="nav-tab" data-view="view-ledger">Ledger Explorer</button>
+          <button class="nav-tab" data-view="view-kyc">Cross-Bank KYC</button>
+          <button class="nav-tab" data-view="view-review">
+            Review &amp; Eval
+            <span id="review-count-pill" class="nav-pill" style="display:none;">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="role-switcher">
+          <select id="role-select" class="role-select" aria-label="Organization Role">
+            <option value="BANK_A">Bank A · Org1MSP</option>
+            <option value="BANK_B">Bank B · Org2MSP</option>
+            <option value="REGULATOR">Regulator · Org3MSP</option>
+          </select>
+          <button id="connect-btn" class="btn-connect" type="button">Connect</button>
+          <button id="jwt-toggle-btn" class="btn-ghost-sm" type="button" title="Paste custom JWT">JWT</button>
+        </div>
+
+        <div class="status-pills">
+          <span id="pill-auth" class="status-pill muted">
+            <span class="dot"></span>
+            <span id="pill-auth-text">Disconnected</span>
+          </span>
+          <span id="pill-db" class="status-pill muted">
+            <span class="dot"></span>
+            <span id="pill-db-text">Checking DB…</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Optional collapsible custom JWT drawer -->
+    <div id="jwt-drawer" class="jwt-drawer" style="display:none;">
+      <div class="jwt-drawer-inner">
+        <span class="jwt-label">Optional custom JWT token (leave blank for 1-click Dev Connect):</span>
+        <input id="token-input" type="text" class="jwt-input" placeholder="Paste Bearer JWT token (eyJ...)" />
+        <button id="token-apply-btn" class="btn-dark-sm" type="button">Use Token</button>
+        <button id="logout-btn" class="btn-outline-sm" type="button" style="display:none;">Disconnect</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Offline / Disconnected Banner -->
+  <div id="connection-banner" class="banner" style="display:none;"></div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       MAIN CONTAINER
+       ═══════════════════════════════════════════════════════════════════════ -->
+  <main class="page-wrap">
+
+    <!-- ───────────────────────────────────────────────────────────────────
+         VIEW 1: FRONTLINE WORKBENCH
+         ─────────────────────────────────────────────────────────────────── -->
+    <section id="view-workbench" class="view active">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title"><span class="title-bar"></span>Frontline Workbench</h1>
+          <p class="page-subtitle">Account risk scoring · AI-powered AML detection (KIRAN → LEXA → PRIYA) · On-chain integrity trail</p>
+        </div>
+        <div class="header-actions">
+          <span id="pipeline-badge" class="pill-tag" style="display:none;"></span>
+        </div>
+      </div>
+
+      <!-- Search Card -->
+      <div class="card search-card">
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="wb-account-input" type="text" class="search-input" placeholder="Enter Account ID (e.g. 100428660 or click a sample below)…" />
+          </div>
+          <button id="wb-analyze-btn" class="btn-black" type="button">Analyze</button>
+        </div>
+        <div class="quick-row">
+          <span class="quick-label">QUICK SAMPLES:</span>
+          <div id="wb-samples" class="quick-chips">
+            <span class="quick-hint">Connect to load real accounts from Postgres…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty state before first search -->
+      <div id="wb-empty" class="card empty-card">
+        <div class="empty-hero">
+          <div class="empty-icon-box">🛡️</div>
+          <h3>Select a sample account or enter an Account ID above</h3>
+          <p>Running <strong>Analyze</strong> executes Tier-1 rules (R1–R5), enriches history via <strong>KIRAN</strong>, checks cross-bank matches via <strong>LEXA</strong>, and anchors a cryptographic hash proof to the ledger.</p>
+        </div>
+      </div>
+
+      <!-- 2-Column Workbench Grid (hidden until an account is loaded) -->
+      <div id="wb-grid" class="workbench-grid" style="display:none;">
+
+        <!-- LEFT COLUMN -->
+        <div class="wb-main">
+          <!-- Customer Profile Card -->
+          <div class="card profile-card">
+            <div class="profile-top">
+              <div class="profile-ident">
+                <div id="wb-avatar" class="avatar-circle">--</div>
+                <div>
+                  <div id="wb-cust-name" class="cust-name">—</div>
+                  <div id="wb-cust-sub" class="cust-sub">—</div>
+                </div>
+              </div>
+              <span id="wb-kyc-badge" class="kyc-pill">—</span>
+            </div>
+            <div class="profile-meta-grid">
+              <div>
+                <div class="meta-label">NATIONAL ID (MASKED)</div>
+                <div id="wb-national-id" class="meta-val mono">—</div>
+              </div>
+              <div>
+                <div class="meta-label">CUSTOMER SINCE</div>
+                <div id="wb-onboarded" class="meta-val">—</div>
+              </div>
+              <div>
+                <div class="meta-label">TOTAL VOLUME</div>
+                <div id="wb-volume" class="meta-val mono">—</div>
+              </div>
+              <div>
+                <div class="meta-label">RISK STATUS</div>
+                <div id="wb-risk-status" class="meta-val">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk Score & Signals Card -->
+          <div class="card risk-card">
+            <div class="risk-header">
+              <div class="score-ring-wrap">
+                <svg class="score-ring" width="66" height="66" viewBox="0 0 66 66">
+                  <circle class="ring-bg" cx="33" cy="33" r="27" />
+                  <circle id="wb-ring-arc" class="ring-fg" cx="33" cy="33" r="27" stroke-dasharray="169.65" stroke-dashoffset="169.65" />
+                </svg>
+                <span id="wb-score-num" class="score-num">0</span>
+              </div>
+              <div class="risk-title-col">
+                <div class="risk-title-row">
+                  <span class="risk-heading">Risk Score</span>
+                  <span id="wb-alert-badge" class="sev-pill">—</span>
+                  <span id="wb-case-id-pill" class="mono-pill" style="display:none;"></span>
+                </div>
+                <div id="wb-model-meta" class="risk-meta">Model: KIRAN + LEXA · Tier-1 Rules (R1–R5)</div>
+              </div>
+            </div>
+
+            <!-- Plain-English Officer Callout -->
+            <div id="wb-callout" class="officer-callout">
+              <div class="callout-label">WHAT THE COMPLIANCE OFFICER NEEDS TO KNOW</div>
+              <p id="wb-callout-text" class="callout-text">—</p>
+              <div id="wb-priya-box" class="priya-box" style="display:none;"></div>
+            </div>
+
+            <!-- Risk Signals Table -->
+            <div class="section-subhead">RISK SIGNALS</div>
+            <div class="table-wrap">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>SIGNAL</th>
+                    <th>DETAIL</th>
+                    <th class="right">POINTS</th>
+                  </tr>
+                </thead>
+                <tbody id="wb-signals-body"></tbody>
+              </table>
+            </div>
+
+            <!-- Recent Transactions Table -->
+            <div class="section-subhead" style="margin-top:1.25rem;">RECENT TRANSACTIONS (LATEST 8)</div>
+            <div class="table-wrap">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>TIME</th>
+                    <th>DIRECTION</th>
+                    <th>COUNTERPARTY</th>
+                    <th>MODE</th>
+                    <th class="right">AMOUNT</th>
+                  </tr>
+                </thead>
+                <tbody id="wb-tx-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR -->
+        <aside class="wb-side">
+          <div class="card triage-card">
+            <div class="triage-header">
+              <span class="triage-title">⚠ Triage Required</span>
+              <span id="wb-triage-pill" class="sev-pill">—</span>
+            </div>
+
+            <div class="section-subhead">3-STEP GUIDED ACTION PLAN</div>
+            <ol id="wb-action-plan" class="action-plan"></ol>
+
+            <div class="section-subhead" style="margin-top:1rem;">OFFICER ID / REVIEW NOTE</div>
+            <input id="wb-officer-note" type="text" class="note-input" placeholder="e.g. Verified source of funds / Escalating SAR…" />
+
+            <div class="triage-buttons">
+              <button id="wb-btn-confirm" class="btn-action-danger" type="button">
+                <span>Confirm &amp; Anchor Alert</span>
+                <span class="btn-sub">Record CONFIRMED</span>
+              </button>
+              <button id="wb-btn-override" class="btn-action-safe" type="button">
+                <span>Release / Override</span>
+                <span class="btn-sub">Record OVERRIDDEN</span>
+              </button>
+              <button id="wb-btn-priya" class="btn-action-amber" type="button">
+                <span>Run PRIYA (Regulator AI)</span>
+                <span class="btn-sub">Firewall-gated LLM</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Recent Flagged Cases quick list -->
+          <div class="card recent-cases-card">
+            <div class="recent-header">
+              <span class="section-subhead" style="margin:0;">RECENT CASES IN QUEUE</span>
+              <button id="wb-refresh-cases" class="btn-ghost-xs" type="button">↻ Refresh</button>
+            </div>
+            <div id="wb-recent-cases" class="recent-cases-list">
+              <div class="muted-text">No cases yet. Click Analyze on an account above.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────────────────────────────
+         VIEW 2: PERMISSIONED LEDGER EXPLORER
+         ─────────────────────────────────────────────────────────────────── -->
+    <section id="view-ledger" class="view">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title"><span class="title-bar"></span>Permissioned Ledger Explorer</h1>
+          <p class="page-subtitle">Hyperledger Fabric · 3 orgs (Org1MSP, Org2MSP, Org3MSP) · 3-org endorsement · SHA-256 hash provenance</p>
+        </div>
+        <button id="ledger-refresh-btn" class="btn-outline" type="button">↻ Refresh</button>
+      </div>
+
+      <!-- Audit Controls Card -->
+      <div class="card audit-bar">
+        <span class="audit-label">AUDIT CONTROLS:</span>
+        <div class="audit-btns">
+          <button id="ledger-verify-all" class="btn-outline" type="button">✓ Verify All Integrity</button>
+          <button id="ledger-tamper-latest" class="btn-amber-outline" type="button">⚠ Tamper Latest Event</button>
+          <button id="ledger-reset-tamper" class="btn-red-outline" type="button">↺ Reset Demo DB</button>
+        </div>
+      </div>
+
+      <!-- Ledger Summary Row -->
+      <div class="ledger-status-row">
+        <div class="ledger-count-group">
+          <span id="ledger-count" class="ledger-count">0 Events on Ledger</span>
+          <span id="ledger-integrity-pill" class="integrity-pill intact">✓ SHA-256 CHAIN INTACT</span>
+        </div>
+        <span id="ledger-source-pill" class="mono-pill">Source: Checking…</span>
+      </div>
+
+      <!-- Stacked Block Cards -->
+      <div id="ledger-blocks" class="ledger-blocks">
+        <div class="card empty-card">
+          <div class="empty-hero">
+            <h3>No anchored events yet</h3>
+            <p>Analyze an account in the <strong>Workbench</strong> tab to anchor an AML compliance event onto the ledger.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────────────────────────────
+         VIEW 3: CROSS-BANK KYC INTELLIGENCE
+         ─────────────────────────────────────────────────────────────────── -->
+    <section id="view-kyc" class="view">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title"><span class="title-bar"></span>Cross-Bank Identity Intelligence</h1>
+          <p class="page-subtitle">Privacy-preserving HMAC matching · 300 shared individuals with accounts at both Bank A &amp; Bank B</p>
+        </div>
+        <button id="kyc-refresh-btn" class="btn-outline" type="button">↻ Refresh Matches</button>
+      </div>
+
+      <div class="card toolbar-card">
+        <input id="kyc-search" type="text" class="search-input" placeholder="Filter by customer name, masked ID, or risk tier (HIGH / MEDIUM / LOW)…" />
+        <span id="kyc-count-pill" class="mono-pill">0 / 300 loaded</span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>NATIONAL ID</th>
+                <th>BANK A (Org1MSP)</th>
+                <th>BANK B (Org2MSP)</th>
+                <th>COMBINED RISK</th>
+                <th class="right">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="kyc-tbody">
+              <tr><td colspan="5" class="muted-cell">Open this tab while connected to load the 300 dual-bank matches.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────────────────────────────
+         VIEW 4: HUMAN REVIEW QUEUE & EVALUATION
+         ─────────────────────────────────────────────────────────────────── -->
+    <section id="view-review" class="view">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title"><span class="title-bar"></span>Review Queue &amp; Ground-Truth Evaluation</h1>
+          <p class="page-subtitle">Human-in-the-loop compliance review recorded on Fabric · Precision &amp; Recall vs isolated eval schema</p>
+        </div>
+        <div class="header-actions">
+          <button id="eval-refresh-btn" class="btn-outline" type="button">↻ Refresh Eval</button>
+          <button id="review-refresh-btn" class="btn-outline" type="button">↻ Refresh Queue</button>
+        </div>
+      </div>
+
+      <!-- Evaluation Metrics Card -->
+      <div class="card eval-card">
+        <div class="eval-head">
+          <span class="section-subhead" style="margin:0;">DETECTION EVALUATION (AGAINST ISOLATED EVAL GROUND TRUTH)</span>
+          <span class="mono-pill">backend/scripts/evaluate.js</span>
+        </div>
+        <div id="eval-metrics" class="eval-metrics-grid">
+          <div class="muted-text">Connect and click Refresh Eval to load metrics…</div>
+        </div>
+      </div>
+
+      <!-- Review Queue Filter & Table -->
+      <div class="card table-card" style="margin-top:1rem;">
+        <div class="queue-filter-bar">
+          <span class="section-subhead" style="margin:0;">CASE REVIEW QUEUE</span>
+          <div class="filter-pills">
+            <button class="filter-pill active" data-status="PENDING">Pending</button>
+            <button class="filter-pill" data-status="CONFIRMED">Confirmed</button>
+            <button class="filter-pill" data-status="OVERRIDDEN">Overridden</button>
+            <button class="filter-pill" data-status="ALL">All</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>CASE / EVENT</th>
+                <th>ACCOUNT / SUBJECT</th>
+                <th>ORG</th>
+                <th>ALERT</th>
+                <th>TIER-1 SUMMARY</th>
+                <th>STATUS</th>
+                <th class="right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody id="review-tbody">
+              <tr><td colspan="7" class="muted-cell">Connect to view review queue.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       CROSS-BANK SUBJECT MODAL
+       ═══════════════════════════════════════════════════════════════════════ -->
+  <div id="kyc-modal" class="modal-backdrop" style="display:none;">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <h3 id="modal-title">Cross-Bank Subject Detail</h3>
+          <p id="modal-subtitle" class="muted-text"></p>
+        </div>
+        <button id="modal-close-btn" class="modal-close" type="button">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
